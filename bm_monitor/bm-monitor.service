@@ -1,0 +1,20 @@
+[Unit]
+Description=Blue Maestro Monitoring Daemon
+After=network.target
+
+[Service]
+Type=simple
+User=bm-monitor
+Group=bm-monitor
+
+WorkingDirectory=/opt/bm-monitor
+# Assuming installed via pip or virtualenv in /opt/bm-monitor/venv
+Environment=PYTHONPATH=/opt/bm-monitor/bm_monitor
+EnvironmentFile=/etc/bm-monitor/env
+ExecStart=/opt/bm-monitor/venv/bin/python /opt/bm-monitor/bm_monitor/__main__.py -c /etc/bm-monitor/config.yaml
+
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

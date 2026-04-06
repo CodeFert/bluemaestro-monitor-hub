@@ -1,0 +1,51 @@
+# Blue Maestro Monitor Configuration Example
+# You can override some of these using environment variables
+
+# BM Cloud API config (can also be set via BM_API_BASE_URL and BM_API_KEY)
+bm_api_base_url: "https://api.bluemaestro.com/v1"
+# bm_api_key: "YOUR_API_KEY_HERE"
+
+# Polling intervals in seconds
+poll_interval_seconds: 60
+device_refresh_interval_seconds: 600
+
+# SQLite Database path (can also be set via DB_PATH)
+db_path: "/var/lib/bm-monitor/bm.sqlite"
+
+# Alerting rules
+alert_consecutive_polls: 3          # Trigger alert after 3 consecutive out-of-range readings
+alert_cooldown_minutes: 30          # Wait 30 mins before re-sending an alert for the same issue
+
+# Default thresholds applied to all devices unless overridden
+default_thresholds:
+  temp_c:
+    min: 15.0
+    max: 28.0
+  rh_pct:
+    min: 30.0
+    max: 65.0
+  pressure_pa:
+    min: 90000.0
+    max: 110000.0
+  battery_pct:
+    min: 20.0
+
+# Device-specific overrides (key is MAC address or Device ID)
+device_overrides:
+  "AA:BB:CC:DD:EE:FF":
+    temp_c:
+      min: -5.0
+      max: 5.0
+      
+# Notifications
+# Can also be set via SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, ALERT_TO, SLACK_WEBHOOK_URL
+smtp_host: "smtp.example.com"
+smtp_port: 587
+# smtp_user: "username"
+# smtp_pass: "password"
+smtp_from: "bm-alerts@example.com"
+alert_to:
+  - "admin1@example.com"
+  - "admin2@example.com"
+
+# slack_webhook_url: "YOUR_SLACK_WEBHOOK_URL"

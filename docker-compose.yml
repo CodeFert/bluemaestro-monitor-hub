@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  blue_maestro_monitor:
+    build: .
+    container_name: blue_maestro_monitor
+    restart: unless-stopped
+    
+    # REQUIRED for Bluetooth access on Linux/Raspberry Pi
+    network_mode: "host"
+    privileged: true
+    
+    volumes:
+      # Mount the D-Bus socket from the host to the container for Bleak to communicate with BlueZ
+      - /var/run/dbus:/var/run/dbus
+      # Safely mount sensors.json, settings.json and database
+      - ./sensors.json:/app/sensors.json
+      - ./settings.json:/app/settings.json
+      - ./measurements.db:/app/measurements.db
+      
+  web_ui:
+    build: 
+      context: .
+      dockerfile: web/Dockerfile
+    container_name: blue_maestro_web
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./sensors.json:/app/sensors.json
+      - ./settings.json:/app/settings.json
+      - ./measurements.db:/app/measurements.db
+

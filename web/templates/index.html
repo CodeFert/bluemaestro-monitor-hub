@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blue Maestro Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <div class="logo-circle"></div>
+                <h2>BlueMaestro</h2>
+            </div>
+            
+            <nav class="nav-menu">
+                <button class="nav-item active" onclick="switchTab('dashboard')">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                    Dashboard
+                </button>
+                <button class="nav-item" onclick="switchTab('sensors')">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                    Sensors
+                </button>
+                <button class="nav-item" onclick="switchTab('settings')">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    Settings
+                </button>
+                <button class="nav-item" onclick="switchTab('documentation')">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    Documentation
+                </button>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Tab -->
+            <section id="dashboard" class="tab-content active">
+                <header class="page-header">
+                    <div>
+                        <h1>Live Monitoring</h1>
+                        <p class="subtitle">Real-time statistics across all incubators</p>
+                    </div>
+                </header>
+
+                <div class="stats-grid" id="live-stats">
+                    <!-- Populated by JS -->
+                </div>
+
+                <div class="chart-container glass-panel">
+                    <h3>Temperature History</h3>
+                    <canvas id="mainChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Sensors Tab -->
+            <section id="sensors" class="tab-content">
+                <header class="page-header">
+                    <div>
+                        <h1>Device Configuration</h1>
+                        <p class="subtitle">Manage monitored Bluetooth sensors</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="showAddSensorModal()">+ Add Sensor</button>
+                </header>
+
+                <div class="glass-panel">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>MAC ASSRESS</th>
+                                <th>NAME</th>
+                                <th>INCUBATOR</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sensors-table-body">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Settings Tab -->
+            <section id="settings" class="tab-content">
+                <header class="page-header">
+                    <div>
+                        <h1>Integrations & Alerts</h1>
+                        <p class="subtitle">Configure Google Sheets webhooks and thresholds</p>
+                    </div>
+                </header>
+
+                <div class="glass-panel form-container">
+                    <form id="settings-form" onsubmit="saveSettings(event)">
+                        <div class="form-group">
+                            <label>Google Sheets Webhook URL</label>
+                            <input type="url" id="webhook_url" placeholder="https://script.google.com/macros/...">
+                        </div>
+                        
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Minimum °C Alert</label>
+                                <input type="number" step="0.1" id="min_temp" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Maximum °C Alert</label>
+                                <input type="number" step="0.1" id="max_temp" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Logging Interval (seconds)</label>
+                                <input type="number" id="log_interval" required>
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">Save Configuration</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Documentation Tab -->
+            <section id="documentation" class="tab-content">
+                <header class="page-header">
+                    <div>
+                        <h1>Help & Guides</h1>
+                        <p class="subtitle">System wiring and integrations</p>
+                    </div>
+                </header>
+                
+                <div class="glass-panel" style="margin-bottom: 2rem;">
+                    <h3>🔌 Hardware Setup: 5V Relay for Sensaphone</h3>
+                    <p style="color: var(--text-secondary); margin-top: 1rem; line-height: 1.6;">
+                        Your system is configured to natively interface with an <b>Active Low 5V Arduino Relay Module</b>.<br><br>
+                        <b>Wiring to the Raspberry Pi:</b><br>
+                        1. Connect relay <b>VCC</b> to Pi <b>Pin 2</b> (5V Power)<br>
+                        2. Connect relay <b>GND</b> to Pi <b>Pin 6</b> (Ground)<br>
+                        3. Connect relay <b>IN / Signal</b> to Pi <b>Pin 11 (GPIO 17)</b><br><br>
+                        <b>How it works:</b> Under normal conditions, the Pi outputs 3.3V (HIGH) to keep the Active Low relay OFF. 
+                        If <i>any</i> configured sensor breaches the minimum or maximum temperature threshold, the Pi pulls GPIO 17 to Ground (LOW), 
+                        triggering the relay coil to close the circuit on the Sensaphone dry contact sensor!
+                    </p>
+                </div>
+
+                <div class="glass-panel">
+                    <h3>📊 Integration: Google Sheets Webhook</h3>
+                    <p style="color: var(--text-secondary); margin-top: 1rem; line-height: 1.6;">
+                        To push all temperature data dynamically to a Google Sheet:<br><br>
+                        1. Create a blank Google Sheet and navigate to <b>Extensions > Apps Script</b>.<br>
+                        2. Paste the following code to handle the incoming data:<br>
+                        <div style="background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 8px; margin: 0.8rem 0; font-family: monospace; font-size: 0.85rem; color: #a5b4fc; overflow-x: auto; white-space: pre;">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  sheet.appendRow([
+    data.timestamp, 
+    data.sensor, 
+    data.incubator,
+    data.temperature, 
+    data.humidity, 
+    data.battery
+  ]);
+  return ContentService.createTextOutput("Success").setMimeType(ContentService.MimeType.TEXT);
+}</div>
+
+                        3. Click <b>Deploy > New Deployment</b>.<br>
+                        4. Choose "Web app". Set access to <b>"Anyone"</b>.<br>
+                        5. Copy the resulting <b>Web app URL</b>, paste it into the "Settings" tab in this dashboard, and click Save!<br>
+                        Data will automatically inject every 10 minutes (or whatever interval you specified).
+                    </p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Add Sensor Modal -->
+    <div class="modal-overlay" id="sensor-modal" style="display: none;">
+        <div class="modal glass-panel">
+            <h3>Configure Sensor</h3>
+            <form id="sensor-form" onsubmit="saveSensor(event)">
+                <div class="form-group">
+                    <label>MAC Address (Required)</label>
+                    <input type="text" id="sensor_mac" placeholder="A1B2C3D4E5F6" required pattern="[a-zA-Z0-9]+">
+                    <small>Remove colons (:)</small>
+                </div>
+                <div class="form-group">
+                    <label>Friendly Name</label>
+                    <input type="text" id="sensor_name" placeholder="Incubator A Bottom" required>
+                </div>
+                <div class="form-group">
+                    <label>Incubator</label>
+                    <input type="text" id="sensor_incubator" placeholder="1" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Device</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

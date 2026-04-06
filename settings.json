@@ -1,0 +1,8 @@
+{
+  "min_temp": 35.0,
+  "max_temp": 39.0,
+  "webhook_url": "",
+  "log_interval": 600,
+  "enable_local_db": true,
+  "alert_cooldown": 60
+}
