@@ -119,28 +119,69 @@ async function loadDashboard() {
         latestByMac[item.mac] = item; // Overwrites until the end of loop
     });
     
-    const statsHtml = Object.values(latestByMac).map(stat => {
-        // Determine color based on battery
-        let battColor = stat.batt < 20 ? 'var(--danger)' : 'var(--success)';
-        return `
-            <div class="stat-card">
-                <div class="stat-header">
-                    <span>${stat.name || stat.mac}</span>
-                    <span>Incubator ${stat.incubator}</span>
+    const statsArray = Object.values(latestByMac);
+    
+    // Group by prefix (e.g. "A", "B")
+    const groupedStats = {};
+    statsArray.forEach(stat => {
+        const name = stat.name || stat.mac;
+        let prefix = 'Other';
+        let num = 0;
+        
+        // Extract letters and numbers (e.g. A10 -> prefix A, num 10)
+        const match = name.match(/^([a-zA-Z]+)\s*(\d+)?/i);
+        if (match) {
+            prefix = match[1].toUpperCase();
+            num = match[2] ? parseInt(match[2], 10) : 0;
+        }
+        
+        stat._num = num;
+        if (!groupedStats[prefix]) groupedStats[prefix] = [];
+        groupedStats[prefix].push(stat);
+    });
+    
+    const prefixes = Object.keys(groupedStats).sort();
+    let statsHtml = '';
+    
+    prefixes.forEach(prefix => {
+        // Sort items inside group numerically
+        groupedStats[prefix].sort((a, b) => a._num - b._num);
+        
+        statsHtml += `<h3 style="margin: 1.5rem 0 1rem; color: var(--text-primary); border-bottom: 1px solid var(--panel-border); padding-bottom: 0.5rem; letter-spacing: 0.05em; text-transform: uppercase;">Incubator Chamber ${prefix}</h3>`;
+        statsHtml += `<div class="stats-grid">`;
+        
+        statsHtml += groupedStats[prefix].map(stat => {
+            // Determine color based on battery
+            let battColor = stat.batt < 20 ? 'var(--danger)' : 'var(--success)';
+            
+            // Clean up incubator name (prevent "Incubator Incubator")
+            let incName = stat.incubator || "";
+            if (!incName.toLowerCase().startsWith("incubator")) {
+                incName = "Incubator " + incName;
+            }
+            
+            return `
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <span>${stat.name || stat.mac}</span>
+                        <span>${incName}</span>
+                    </div>
+                    <div class="stat-value" style="color: ${stat.temp > 39 || stat.temp < 35 ? 'var(--danger)' : 'var(--text-primary)'}">
+                        ${stat.temp.toFixed(1)}<span class="stat-unit">°C</span>
+                    </div>
+                    <div class="stat-sub">
+                        <span>Humidity: ${stat.hum.toFixed(1)}%</span>
+                        <span style="color: ${battColor}">Batt: ${stat.batt}%</span>
+                    </div>
+                    <div style="font-size: 0.75rem; color: rgba(255,255,255,0.3); margin-top: 0.5rem;">
+                        Last updated: ${new Date(stat.timestamp).toLocaleTimeString()}
+                    </div>
                 </div>
-                <div class="stat-value" style="color: ${stat.temp > 39 || stat.temp < 35 ? 'var(--danger)' : 'var(--text-primary)'}">
-                    ${stat.temp.toFixed(1)}<span class="stat-unit">°C</span>
-                </div>
-                <div class="stat-sub">
-                    <span>Humidity: ${stat.hum.toFixed(1)}%</span>
-                    <span style="color: ${battColor}">Batt: ${stat.batt}%</span>
-                </div>
-                <div style="font-size: 0.75rem; color: rgba(255,255,255,0.3); margin-top: 0.5rem;">
-                    Last updated: ${new Date(stat.timestamp).toLocaleTimeString()}
-                </div>
-            </div>
-        `;
-    }).join('');
+            `;
+        }).join('');
+        
+        statsHtml += `</div>`;
+    });
     
     document.getElementById('live-stats').innerHTML = statsHtml;
     

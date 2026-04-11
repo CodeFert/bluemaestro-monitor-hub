@@ -1,1 +1,82 @@
-{}
+{
+    "DA844EA050E1": {
+        "name": "A1",
+        "incubator": "Incubator A1"
+    },
+    "CE77C5F1D848": {
+        "name": "A2",
+        "incubator": "Incubator A2"
+    },
+    "E966E89118EF": {
+        "name": "A3",
+        "incubator": "Incubator A3"
+    },
+    "DD26995C08FD": {
+        "name": "A4",
+        "incubator": "Incubator A4"
+    },
+    "E7A108A1C04A": {
+        "name": "A5",
+        "incubator": "Incubator A5"
+    },
+    "F2388FA06992": {
+        "name": "A6",
+        "incubator": "Incubator A6"
+    },
+    "E3619A597EEA": {
+        "name": "A7",
+        "incubator": "Incubator A7"
+    },
+    "DAD002B5B17D": {
+        "name": "A8",
+        "incubator": "Incubator A8"
+    },
+    "D28D647D08E1": {
+        "name": "A9",
+        "incubator": "Incubator A9"
+    },
+    "D5CD403571EB": {
+        "name": "A10",
+        "incubator": "Incubator A10"
+    },
+    "EDC7B6DBDEAB": {
+        "name": "B1",
+        "incubator": "Incubator B1"
+    },
+    "D3742C239F0F": {
+        "name": "B2",
+        "incubator": "Incubator B2"
+    },
+    "DB59ECEAF8DA": {
+        "name": "B3",
+        "incubator": "Incubator B3"
+    },
+    "CD3C1FDC153F": {
+        "name": "B4",
+        "incubator": "Incubator B4"
+    },
+    "F079F069DD5F": {
+        "name": "B5",
+        "incubator": "Incubator B5"
+    },
+    "C13CAB22B26A": {
+        "name": "B6",
+        "incubator": "Incubator B6"
+    },
+    "D39E6BA2A94E": {
+        "name": "B7",
+        "incubator": "Incubator B7"
+    },
+    "EDA3DB1FADF5": {
+        "name": "B8",
+        "incubator": "Incubator B8"
+    },
+    "F16E71F32A1A": {
+        "name": "B9",
+        "incubator": "Incubator B9"
+    },
+    "E8FCA9DEE730": {
+        "name": "B10",
+        "incubator": "Incubator B10"
+    }
+}

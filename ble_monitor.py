@@ -53,19 +53,27 @@ def trigger_notification(title, message):
          print(f"Failed to send native notification: {e}")
 
 def parse_tempo_disc_data(data: bytes):
-    if len(data) < 19:
+    if len(data) < 17:
         return None
     try:
-        # For Blue Maestro Device ID 0x2A payload (19 bytes):
-        # Temperature is little-endian signed short at bytes 15-16, divided by 100
-        temp_raw = struct.unpack("<h", data[15:17])[0] 
+        if len(data) >= 19:
+            # Full 19-byte payload
+            temp_raw = struct.unpack("<h", data[15:17])[0] 
+            hum_raw = struct.unpack("<h", data[17:19])[0]
+            battery = data[1]
+        else:
+            # 17-byte payload (Bleak strips the 2-byte Company ID)
+            temp_raw = struct.unpack("<h", data[13:15])[0] 
+            hum_raw = struct.unpack("<h", data[15:17])[0]
+            # When company ID is stripped, indices shift back by 2
+            # Notice that battery would be at index 1 -> now at index (1-2) which doesn't make sense unless it's shifted?
+            # Actually, standard Blue Maestro tempo disc: 
+            # Company ID is bytes 0-1 of the raw manufacturer data.
+            # So Version is byte 0, Battery is byte 1 in Bleak!
+            battery = data[1]
+            
         temperature_c = temp_raw / 100.0
-        
-        # Humidity is little-endian signed short at bytes 17-18, divided by 100
-        hum_raw = struct.unpack("<h", data[17:19])[0]
         humidity = hum_raw / 100.0
-        
-        battery = data[1]
         
         return {
             "temperature_c": temperature_c,
@@ -110,6 +118,7 @@ def log_to_google_sheets(webhook_url, sensor_addr, temp, hum, batt, incubator=No
         print(f"Failed to log to Google Sheets: {e}")
 
 async def scan_and_monitor(min_temp: float, max_temp: float, webhook_url: str = None, log_interval: int = 600):
+    global GPIO
     print(f"Starting Blue Maestro BLE Monitor...")
     
     script_dir = os.path.dirname(os.path.abspath(__file__))

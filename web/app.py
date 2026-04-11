@@ -59,17 +59,21 @@ def get_history():
     if not os.path.exists(DB_FILE):
         return jsonify([])
     limit = request.args.get('limit', 1000)
-    conn = sqlite3.connect(DB_FILE)
-    conn.row_factory = sqlite3.Row
-    c = conn.cursor()
-    # Fetch latest entries for the chart
-    c.execute("SELECT timestamp, mac, name, temp, hum, batt, incubator FROM measurements ORDER BY timestamp DESC LIMIT ?", (limit,))
-    rows = c.fetchall()
-    conn.close()
-    
-    # Reverse so it's chronologically ascending for the chart
-    result = [dict(row) for row in reversed(rows)]
-    return jsonify(result)
+    try:
+        conn = sqlite3.connect(DB_FILE)
+        conn.row_factory = sqlite3.Row
+        c = conn.cursor()
+        # Fetch latest entries for the chart
+        c.execute("SELECT timestamp, mac, name, temp, hum, batt, incubator FROM measurements ORDER BY timestamp DESC LIMIT ?", (limit,))
+        rows = c.fetchall()
+        conn.close()
+        
+        # Reverse so it's chronologically ascending for the chart
+        result = [dict(row) for row in reversed(rows)]
+        return jsonify(result)
+    except sqlite3.OperationalError:
+        # Table might not exist yet if ble_monitor hasn't logged anything
+        return jsonify([])
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
