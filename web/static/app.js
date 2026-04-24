@@ -1,14 +1,50 @@
 // Global State
 let sensors = {};
 let currentChart = null;
+let infertilityAnswers = {};
+
+const infertilityQuestions = [
+    { id: 'patient_name', label: 'Patient Full Name', type: 'text', required: true },
+    { id: 'patient_dob', label: 'Date of Birth', type: 'date', required: true },
+    { id: 'partner_type', label: 'Do you have a partner contributing sperm?', type: 'select', required: true, options: ['Yes', 'No', 'Using donor sperm'] },
+    { id: 'reason_for_visit', label: 'Reason for visit', type: 'multiselect', options: ['Infertility evaluation', 'Sperm insemination', 'Cycle planning', 'Other'] },
+    { id: 'months_trying', label: 'How many months have you been trying to conceive?', type: 'number', required: true, min: 0 },
+    { id: 'prior_pregnancy', label: 'Have you ever been pregnant?', type: 'yesno', required: true },
+    { id: 'pregnancies_total', label: 'Total number of pregnancies', type: 'number', min: 0, showIf: (a) => a.prior_pregnancy === 'Yes' },
+    { id: 'miscarriages', label: 'Number of miscarriages (<20 weeks)', type: 'number', min: 0, showIf: (a) => a.prior_pregnancy === 'Yes' },
+    { id: 'ectopic', label: 'Any ectopic/tubal pregnancy?', type: 'yesno', showIf: (a) => a.prior_pregnancy === 'Yes' },
+    { id: 'menstrual_pattern', label: 'Menstrual pattern', type: 'select', required: true, options: ['Regular periods', 'Irregular periods', 'No periods'] },
+    { id: 'cycle_days', label: 'Typical cycle length (days)', type: 'number', min: 0, showIf: (a) => a.menstrual_pattern !== 'No periods' },
+    { id: 'painful_periods', label: 'Severe cramping/pelvic pain with periods?', type: 'yesno' },
+    { id: 'std_history', label: 'Prior sexually transmitted infections?', type: 'yesno' },
+    { id: 'std_types', label: 'If yes, select all that apply', type: 'multiselect', options: ['Chlamydia', 'Gonorrhea', 'Syphilis', 'Herpes', 'HPV/genital warts', 'HIV', 'Hepatitis'], showIf: (a) => a.std_history === 'Yes' },
+    { id: 'prior_testing', label: 'Have you had prior infertility testing/treatment?', type: 'yesno' },
+    { id: 'prior_testing_types', label: 'Prior tests/treatments completed', type: 'multiselect', options: ['Ovulation kit tracking', 'Day 3 labs/FSH', 'HSG', 'Laparoscopy', 'IUI', 'IVF', 'Frozen embryo transfer'], showIf: (a) => a.prior_testing === 'Yes' },
+    { id: 'medical_conditions', label: 'Any current medical problems?', type: 'yesno' },
+    { id: 'medical_conditions_detail', label: 'List current medical problems', type: 'textarea', showIf: (a) => a.medical_conditions === 'Yes' },
+    { id: 'surgery_history', label: 'Any prior surgeries?', type: 'yesno' },
+    { id: 'surgery_detail', label: 'List surgeries and years', type: 'textarea', showIf: (a) => a.surgery_history === 'Yes' },
+    { id: 'family_history', label: 'Family history relevant to fertility/genetics?', type: 'yesno' },
+    { id: 'family_history_detail', label: 'Please describe family history', type: 'textarea', showIf: (a) => a.family_history === 'Yes' },
+    { id: 'smoker', label: 'Do you smoke?', type: 'yesno' },
+    { id: 'smoker_amount', label: 'How many cigarettes/day?', type: 'number', min: 0, showIf: (a) => a.smoker === 'Yes' },
+    { id: 'alcohol', label: 'Do you drink alcohol?', type: 'yesno' },
+    { id: 'alcohol_amount', label: 'Approximate drinks/week', type: 'number', min: 0, showIf: (a) => a.alcohol === 'Yes' },
+    { id: 'male_eval', label: 'Has the male partner had a semen analysis?', type: 'yesno', showIf: (a) => a.partner_type === 'Yes' },
+    { id: 'male_sti_history', label: 'Male partner STI history?', type: 'yesno', showIf: (a) => a.partner_type === 'Yes' },
+    { id: 'male_health_issues', label: 'Male partner diagnosed with reproductive/urologic issues?', type: 'yesno', showIf: (a) => a.partner_type === 'Yes' },
+    { id: 'goals', label: 'What would you most like help with right now?', type: 'textarea', required: true }
+];
 
 // Tab Switching logic
-function switchTab(tabId) {
+function switchTab(tabId, evt) {
     document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     
     document.getElementById(tabId).classList.add('active');
-    event.currentTarget.classList.add('active');
+    if (evt && evt.currentTarget) {
+        evt.currentTarget.classList.add('active');
+    }
 }
 
 // Fetch and Render Settings
@@ -241,9 +277,126 @@ function drawChart(history) {
     });
 }
 
+function isQuestionVisible(question, answers) {
+    if (!question.showIf) {
+        return true;
+    }
+    return question.showIf(answers);
+}
+
+function handleInfertilityInputChange(id, type, value) {
+    if (type === 'multiselect') {
+        infertilityAnswers[id] = value;
+    } else {
+        infertilityAnswers[id] = value;
+    }
+    renderInfertilityForm();
+}
+
+function renderQuestion(question) {
+    const value = infertilityAnswers[question.id];
+    const requiredAsterisk = question.required ? ' <span style="color: var(--danger)">*</span>' : '';
+
+    if (question.type === 'textarea') {
+        return `
+            <div class="form-group logic-question">
+                <label for="${question.id}">${question.label}${requiredAsterisk}</label>
+                <textarea id="${question.id}" rows="3" oninput="handleInfertilityInputChange('${question.id}', '${question.type}', this.value)">${value || ''}</textarea>
+            </div>
+        `;
+    }
+
+    if (question.type === 'yesno') {
+        return `
+            <div class="form-group logic-question">
+                <label>${question.label}${requiredAsterisk}</label>
+                <div class="choice-group">
+                    ${['Yes', 'No'].map(opt => `
+                        <label class="choice-chip">
+                            <input type="radio" name="${question.id}" value="${opt}" ${value === opt ? 'checked' : ''} onchange="handleInfertilityInputChange('${question.id}', '${question.type}', this.value)">
+                            <span>${opt}</span>
+                        </label>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    if (question.type === 'select') {
+        return `
+            <div class="form-group logic-question">
+                <label for="${question.id}">${question.label}${requiredAsterisk}</label>
+                <select id="${question.id}" onchange="handleInfertilityInputChange('${question.id}', '${question.type}', this.value)">
+                    <option value="">Select one</option>
+                    ${question.options.map(opt => `<option value="${opt}" ${value === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                </select>
+            </div>
+        `;
+    }
+
+    if (question.type === 'multiselect') {
+        const selectedValues = Array.isArray(value) ? value : [];
+        return `
+            <div class="form-group logic-question">
+                <label>${question.label}${requiredAsterisk}</label>
+                <div class="choice-group">
+                    ${question.options.map(opt => `
+                        <label class="choice-chip">
+                            <input type="checkbox" value="${opt}" ${selectedValues.includes(opt) ? 'checked' : ''} onchange="updateMultiselect('${question.id}')">
+                            <span>${opt}</span>
+                        </label>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    return `
+        <div class="form-group logic-question">
+            <label for="${question.id}">${question.label}${requiredAsterisk}</label>
+            <input id="${question.id}" type="${question.type}" min="${question.min || ''}" value="${value || ''}" oninput="handleInfertilityInputChange('${question.id}', '${question.type}', this.value)">
+        </div>
+    `;
+}
+
+function updateMultiselect(id) {
+    const checkboxes = document.querySelectorAll(`input[type="checkbox"][onchange="updateMultiselect('${id}')"]`);
+    const values = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+    handleInfertilityInputChange(id, 'multiselect', values);
+}
+
+function renderInfertilityForm() {
+    const container = document.getElementById('infertility-form-fields');
+    if (!container) {
+        return;
+    }
+
+    const visibleQuestions = infertilityQuestions.filter((q) => isQuestionVisible(q, infertilityAnswers));
+    container.innerHTML = visibleQuestions.map(renderQuestion).join('');
+
+    const answered = visibleQuestions.filter((q) => {
+        const value = infertilityAnswers[q.id];
+        if (Array.isArray(value)) {
+            return value.length > 0;
+        }
+        return value !== undefined && value !== null && String(value).trim() !== '';
+    }).length;
+
+    const progressNode = document.getElementById('form-progress');
+    if (progressNode) {
+        progressNode.textContent = `Progress: ${answered}/${visibleQuestions.length} answered`;
+    }
+}
+
+function resetInfertilityForm() {
+    infertilityAnswers = {};
+    renderInfertilityForm();
+}
+
 // Init
 loadSettings();
 loadSensors();
 loadDashboard();
+renderInfertilityForm();
 // Auto-refresh dashboard every 10 seconds
 setInterval(loadDashboard, 10000);

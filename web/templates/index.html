@@ -18,21 +18,25 @@
             </div>
             
             <nav class="nav-menu">
-                <button class="nav-item active" onclick="switchTab('dashboard')">
+                <button class="nav-item active" onclick="switchTab('dashboard', event)">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
                     Dashboard
                 </button>
-                <button class="nav-item" onclick="switchTab('sensors')">
+                <button class="nav-item" onclick="switchTab('sensors', event)">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
                     Sensors
                 </button>
-                <button class="nav-item" onclick="switchTab('settings')">
+                <button class="nav-item" onclick="switchTab('settings', event)">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                     Settings
                 </button>
-                <button class="nav-item" onclick="switchTab('documentation')">
+                <button class="nav-item" onclick="switchTab('documentation', event)">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
                     Documentation
+                </button>
+                <button class="nav-item" onclick="switchTab('infertility-form', event)">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M4 4h16v16H4z"></path><path d="M8 9h8M8 13h8M8 17h5"></path></svg>
+                    Infertility Form
                 </button>
             </nav>
         </aside>
@@ -171,6 +175,26 @@
                         5. Copy the resulting <b>Web app URL</b>, paste it into the "Settings" tab in this dashboard, and click Save!<br>
                         Data will automatically inject every 10 minutes (or whatever interval you specified).
                     </p>
+                </div>
+            </section>
+
+            <!-- Infertility Form Tab -->
+            <section id="infertility-form" class="tab-content">
+                <header class="page-header">
+                    <div>
+                        <h1>Interactive Infertility History</h1>
+                        <p class="subtitle">Adaptive questionnaire with skip logic based on patient responses</p>
+                    </div>
+                </header>
+
+                <div class="glass-panel">
+                    <div class="form-actions" style="justify-content: space-between; margin: 0 0 1.25rem 0;">
+                        <strong id="form-progress">Progress: 0/0 answered</strong>
+                        <button type="button" class="btn btn-secondary" onclick="resetInfertilityForm()">Reset form</button>
+                    </div>
+                    <form id="infertility-history-form">
+                        <div id="infertility-form-fields"></div>
+                    </form>
                 </div>
             </section>
         </main>
