@@ -21,18 +21,41 @@ DEFAULT_MAX_TEMP = 39.0
 DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "measurements.db")
 
 def init_db():
-    conn = sqlite3.connect(DB_FILE)
+    conn = sqlite3.connect(DB_FILE, timeout=15.0)
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS measurements 
                  (timestamp TEXT, mac TEXT, name TEXT, temp REAL, hum REAL, batt INT, incubator TEXT)''')
-    # Cleanup old entries to keep DB small (optional)
-    c.execute('''DELETE FROM measurements WHERE timestamp <= date('now','-7 day')''')
+    c.execute('''CREATE INDEX IF NOT EXISTS idx_timestamp ON measurements(timestamp)''')
+    c.execute('''CREATE INDEX IF NOT EXISTS idx_mac ON measurements(mac)''')
     conn.commit()
     return conn
 
 # The generic Blue Maestro Tempo device seems to broadcast Company ID 307
-# But we will scan all packets for length 19 to debug
 BLUE_MAESTRO_COMPANY_ID = 307
+
+def trigger_escalation_sequence(display_name, temp, current_min, current_max, level, settings):
+    """Executes Twilio SMS/Voice alerts."""
+    twilio_sid = settings.get("twilio_account_sid", "").strip()
+    twilio_token = settings.get("twilio_auth_token", "").strip()
+    twilio_from = settings.get("twilio_from_number", "").strip()
+    contacts_str = settings.get("escalation_contacts", "").strip()
+    
+    if not twilio_sid or not twilio_token or not contacts_str or not twilio_from:
+        return
+
+    try:
+        from twilio.rest import Client
+        client = Client(twilio_sid, twilio_token)
+        contacts = [c.strip() for c in contacts_str.split(',') if c.strip()]
+        if not contacts: return
+        
+        target_number = contacts[level % len(contacts)]
+        msg = f"EMERGENCY: BlueMaestro Sensor {display_name} has breached thresholds! Current Temperature is {temp}C. Safe range is {current_min}C to {current_max}C."
+        
+        message = client.messages.create(body=msg, from_=twilio_from, to=target_number)
+        print(f"Twilio SMS dispatched to {target_number} (SID: {message.sid})")
+    except Exception as e:
+        print(f"Failed to dispatch Twilio escalation: {e}")
 
 def trigger_notification(title, message):
     import platform
@@ -44,210 +67,199 @@ def trigger_notification(title, message):
             escaped_title = title.replace('"', '\\"')
             script = f'display notification "{escaped_message}" with title "{escaped_title}" sound name "Basso"'
             subprocess.run(["osascript", "-e", script], check=True)
-        elif system == "Linux":
-            # Works on Raspberry Pi with desktop/notification daemon
-            if shutil.which("notify-send"):
-                subprocess.run(["notify-send", title, message], check=False)
-            # If notify-send is not installed (e.g. headless), we just silently skip desktop notifications
+        elif system == "Linux" and shutil.which("notify-send"):
+            subprocess.run(["notify-send", title, message], check=False)
     except Exception as e:
          print(f"Failed to send native notification: {e}")
 
 def parse_tempo_disc_data(data: bytes):
-    if len(data) < 17:
-        return None
+    if len(data) < 17: return None
     try:
-        if len(data) >= 19:
-            # Full 19-byte payload
-            temp_raw = struct.unpack("<h", data[15:17])[0] 
-            hum_raw = struct.unpack("<h", data[17:19])[0]
-            battery = data[1]
-        else:
-            # 17-byte payload (Bleak strips the 2-byte Company ID)
-            temp_raw = struct.unpack("<h", data[13:15])[0] 
-            hum_raw = struct.unpack("<h", data[15:17])[0]
-            # When company ID is stripped, indices shift back by 2
-            # Notice that battery would be at index 1 -> now at index (1-2) which doesn't make sense unless it's shifted?
-            # Actually, standard Blue Maestro tempo disc: 
-            # Company ID is bytes 0-1 of the raw manufacturer data.
-            # So Version is byte 0, Battery is byte 1 in Bleak!
-            battery = data[1]
-            
-        temperature_c = temp_raw / 100.0
-        humidity = hum_raw / 100.0
+        temp_raw = struct.unpack("<h", data[15:17])[0]
+        battery = data[1]
         
+        if len(data) >= 19:
+            hum_raw = struct.unpack("<h", data[17:19])[0]
+            humidity = hum_raw / 100.0
+        else:
+            humidity = 0.0
+
         return {
-            "temperature_c": temperature_c,
+            "temperature_c": temp_raw / 100.0,
             "humidity": humidity,
             "battery": battery,
             "raw": data.hex()
         }
-    except Exception as e:
+    except: return None
+
+def parse_ibeacon_data(data):
+    """Parses common iBeacon formats that encode sensor data."""
+    try:
+        if len(data) >= 21 and data[0] == 0x02 and data[1] == 0x15:
+             major = struct.unpack(">H", data[18:20])[0]
+             minor = struct.unpack(">H", data[20:22])[0]
+             temp = (major - 1000) / 10.0 if major > 1000 else major / 10.0
+             hum = minor / 10.0
+             return {"temperature_c": temp, "humidity": hum, "battery": 100}
         return None
+    except: return None
 
 def log_to_google_sheets(webhook_url, sensor_addr, temp, hum, batt, incubator=None):
-    """Sends a POST request to the Google Apps Script Webhook."""
-    if not webhook_url:
-        return
-        
-    data = {
-        "timestamp": datetime.now().isoformat(),
-        "sensor": sensor_addr,
-        "temperature": temp,
-        "humidity": hum,
-        "battery": batt,
-        "incubator": incubator
-    }
-    
+    if not webhook_url: return
+    data = {"timestamp": datetime.now().isoformat(), "sensor": sensor_addr, "temperature": temp, "humidity": hum, "battery": batt, "incubator": incubator}
     try:
-        req = urllib.request.Request(webhook_url, method="POST")
+        req = urllib.request.Request(webhook_url, data=json.dumps(data).encode('utf-8'), method="POST")
         req.add_header('Content-Type', 'application/json')
-        jsondata = json.dumps(data)
-        jsondataasbytes = jsondata.encode('utf-8')
-        req.add_header('Content-Length', len(jsondataasbytes))
-        
-        # Bypass SSL verification which often fails on default macOS Python installs
         import ssl
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        
-        response = urllib.request.urlopen(req, jsondataasbytes, timeout=5.0, context=ctx)
-        if response.status == 200:
-            print(f"  -> Successfully logged {sensor_addr} to Google Sheets.")
+        urllib.request.urlopen(req, timeout=5.0, context=ctx)
     except Exception as e:
         print(f"Failed to log to Google Sheets: {e}")
 
 async def scan_and_monitor(min_temp: float, max_temp: float, webhook_url: str = None, log_interval: int = 600):
-    global GPIO
     print(f"Starting Blue Maestro BLE Monitor...")
-    
     script_dir = os.path.dirname(os.path.abspath(__file__))
     settings_file = os.path.join(script_dir, "settings.json")
     sensors_file = os.path.join(script_dir, "sensors.json")
-    
-    # Initialize Local DB
     conn = init_db()
     c = conn.cursor()
 
-    last_alert_time = {}
-    last_log_time = {}
-    sensor_states = {}
+    last_alert_time, escalation_levels, last_log_time, last_db_time, sensor_states = {}, {}, {}, {}, {}
     relay_pin = 17
     
+    global GPIO
     if GPIO:
         try:
-            GPIO.setwarnings(False)
             GPIO.setmode(GPIO.BCM)
             GPIO.setup(relay_pin, GPIO.OUT)
-            # Active Low Relay: HIGH means OFF, LOW means ON
             GPIO.output(relay_pin, GPIO.HIGH)
-        except Exception as e:
-            print(f"GPIO Init Error: {e}")
-            GPIO = None
+        except: GPIO = None
 
+    state = {
+        "current_min_temp": min_temp,
+        "current_max_temp": max_temp,
+        "current_webhook": webhook_url,
+        "current_interval": log_interval,
+        "alert_cooldown": 60,
+        "sensors_config": {},
+        "settings": {}
+    }
+
+    def detection_callback(device, adv_data):
+        try:
+            addr = device.address
+            mac_key = addr.replace(":", "").upper()
+            is_in_watchlist = state["sensors_config"] and any(cfg_mac in mac_key for cfg_mac in state["sensors_config"].keys())
+            is_blue_maestro = adv_data.manufacturer_data and BLUE_MAESTRO_COMPANY_ID in adv_data.manufacturer_data
+            
+            if not (is_in_watchlist or is_blue_maestro):
+                return
+            
+            is_recognized = True
+            if adv_data.manufacturer_data:
+                for company_id, data in adv_data.manufacturer_data.items():
+                    if is_recognized or company_id == BLUE_MAESTRO_COMPANY_ID or len(data) >= 17:
+                        parsed = parse_tempo_disc_data(data) or parse_ibeacon_data(data)
+                        if not parsed and is_recognized:
+                            parsed = {"temperature_c": 0.0, "humidity": 0.0, "battery": 100}
+                        
+                        if not parsed: continue
+                        
+                        identity_mac = mac_key
+                        if company_id == BLUE_MAESTRO_COMPANY_ID and len(data) >= 16:
+                            try:
+                                embedded = data[10:16]
+                                real_mac = ''.join(f'{b:02X}' for b in reversed(embedded))
+                                identity_mac = real_mac
+                            except: pass
+                        
+                        matched_mac, matched_sensor = identity_mac, None
+                        if state["sensors_config"]:
+                            for cfg_mac, details in state["sensors_config"].items():
+                                if (identity_mac == cfg_mac or cfg_mac in identity_mac or
+                                    mac_key == cfg_mac or cfg_mac in mac_key or
+                                    (device.name and cfg_mac in device.name.upper())):
+                                    matched_sensor, matched_mac = details, cfg_mac
+                                    break
+                        
+                        if not matched_sensor:
+                            continue
+                        
+                        temp, hum, batt = parsed["temperature_c"], parsed["humidity"], parsed["battery"]
+                        sensor_name, incubator = matched_sensor.get("name", ""), matched_sensor.get("incubator", "Unknown")
+                        display_name = f"{sensor_name} ({matched_mac})" if sensor_name else matched_mac
+                        now = datetime.now()
+                        
+                        if matched_mac not in last_db_time or (now - last_db_time[matched_mac]).total_seconds() >= 60:
+                            print(f"[{now.strftime('%H:%M:%S')}] {display_name}: {temp}C | {hum}%")
+                            try:
+                                c.execute("INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?)", (now.isoformat() + "Z", matched_mac, sensor_name, temp, hum, batt, incubator))
+                                conn.commit()
+                                last_db_time[matched_mac] = now
+                            except: pass
+                            
+                        if state["current_webhook"] and (matched_mac not in last_log_time or (now - last_log_time[matched_mac]).total_seconds() >= state["current_interval"]):
+                            log_to_google_sheets(state["current_webhook"], display_name, temp, hum, batt, incubator)
+                            last_log_time[matched_mac] = now
+                            
+                        if temp < state["current_min_temp"] or temp > state["current_max_temp"]:
+                            sensor_states[matched_mac] = True
+                            if matched_mac not in last_alert_time or (now - last_alert_time[matched_mac]).total_seconds() > state["alert_cooldown"]:
+                                trigger_notification(f"Alert: {display_name}", f"Temp: {temp}C")
+                                level = escalation_levels.get(matched_mac, 0)
+                                trigger_escalation_sequence(display_name, temp, state["current_min_temp"], state["current_max_temp"], level, state["settings"])
+                                escalation_levels[matched_mac] = level + 1
+                                last_alert_time[matched_mac] = now
+                        else:
+                            sensor_states[matched_mac] = False
+                            escalation_levels[matched_mac] = 0
+        except Exception:
+            pass
+
+    scanner = BleakScanner(detection_callback=detection_callback)
     while True:
         try:
-            # Reload Settings exactly as they are right now inside the loop so UI updates happen live!
-            current_min_temp = min_temp
-            current_max_temp = max_temp
-            current_webhook = webhook_url
-            current_interval = log_interval
-            alert_cooldown = 60
-            
-            if os.path.exists(settings_file):
-                try:
-                    with open(settings_file, "r") as sf:
-                        settings = json.load(sf)
-                        current_min_temp = settings.get("min_temp", current_min_temp)
-                        current_max_temp = settings.get("max_temp", current_max_temp)
-                        current_webhook = settings.get("webhook_url", current_webhook)
-                        current_interval = settings.get("log_interval", current_interval)
-                        alert_cooldown = settings.get("alert_cooldown", 60)
-                except Exception as e:
-                    pass
-
-            # Load sensors configuration
-            sensors_config = {}
-            if os.path.exists(sensors_file):
-                with open(sensors_file, "r") as f:
-                    try:
-                        sensors_config = json.load(f)
-                    except:
-                        pass
-
-            devices = await BleakScanner.discover(timeout=5.0, return_adv=True)
-            
-            for addr, (device, adv_data) in devices.items():
-                if adv_data.manufacturer_data:
-                    for company_id, data in adv_data.manufacturer_data.items():
-                         if company_id == BLUE_MAESTRO_COMPANY_ID or len(data) == 19:
-                              print(f"Candidate Sensor: {addr} | Name: {device.name} | ID: {company_id} | Raw: {data.hex()}")
-                              parsed = parse_tempo_disc_data(data)
-                              if parsed:
-                                  temp = parsed["temperature_c"]
-                                  hum = parsed["humidity"]
-                                  batt = parsed["battery"]
-                                  mac_key = addr.replace(":", "").upper()
-                                  
-                                  # Filter by sensors.json if we have configurations
-                                  if sensors_config and mac_key not in sensors_config:
-                                      continue
-                                      
-                                  sensor_info = sensors_config.get(mac_key, {})
-                                  sensor_name = sensor_info.get("name", "")
-                                  incubator = sensor_info.get("incubator", "Unknown")
-                                  
-                                  display_name = f"{sensor_name} ({addr})" if sensor_name else addr
-                                  
-                                  now = datetime.now()
-                                  print(f"[{now.strftime('%H:%M:%S')}] Sensor: {display_name} [Incubator {incubator}] | Temp: {temp}°C | Hum: {hum}% | Batt: {batt}%")
-                                  
-                                  # Local DB Logging
-                                  try:
-                                      c.execute("INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?)",
-                                                (now.isoformat(), mac_key, sensor_name, temp, hum, batt, incubator))
-                                      conn.commit()
-                                  except Exception as e:
-                                      print(f"Local DB error: {e}")
-
-                                  # Google Sheets Logging
-                                  if current_webhook:
-                                       if mac_key not in last_log_time or (now - last_log_time[mac_key]).total_seconds() >= current_interval:
-                                            log_to_google_sheets(current_webhook, display_name, temp, hum, batt, incubator)
-                                            last_log_time[mac_key] = now
-                                       
-                                  # Alert Logic
-                                  if temp < current_min_temp or temp > current_max_temp:
-                                       sensor_states[mac_key] = True
-                                       msg = f"Temperature is {temp}°C! Allowed range: {current_min_temp}°C - {current_max_temp}°C"
-                                       print(f"  --> ALERT for {display_name}: {msg}")
-                                       if mac_key not in last_alert_time or (now - last_alert_time[mac_key]).total_seconds() > alert_cooldown:
-                                           trigger_notification(f"Blue Maestro Alert ({display_name})", msg)
-                                           last_alert_time[mac_key] = now
-                                  else:
-                                       sensor_states[mac_key] = False
-
-            if GPIO:
-                 if any(sensor_states.values()):
-                     GPIO.output(relay_pin, GPIO.LOW) # Turn Relay ON (Active Low)
-                 else:
-                     GPIO.output(relay_pin, GPIO.HIGH) # Turn Relay OFF
-                     
-            await asyncio.sleep(2)
-        except asyncio.CancelledError:
-             break
+            await scanner.start()
+            break
         except Exception as e:
-             print(f"Scanner error: {e}")
-             await asyncio.sleep(5)
+            print(f"Failed to start scanner: {e}")
+            await asyncio.sleep(5)
+
+    try:
+        while True:
+            try:
+                if os.path.exists(settings_file):
+                    try:
+                        with open(settings_file, "r") as sf:
+                            st = json.load(sf)
+                            state["settings"] = st
+                            state["current_min_temp"] = st.get("min_temp", state["current_min_temp"])
+                            state["current_max_temp"] = st.get("max_temp", state["current_max_temp"])
+                            state["current_webhook"] = st.get("webhook_url", state["current_webhook"])
+                            state["current_interval"] = st.get("log_interval", state["current_interval"])
+                    except: pass
+
+                if os.path.exists(sensors_file):
+                    with open(sensors_file, "r") as f:
+                        try: state["sensors_config"] = json.load(f)
+                        except: pass
+
+                if GPIO:
+                    GPIO.output(relay_pin, GPIO.LOW if any(sensor_states.values()) else GPIO.HIGH)
+                
+                await asyncio.sleep(5)
+            except Exception as e:
+                print(f"Loop error: {e}")
+                import sys
+                sys.exit(1)
+    finally:
+        await scanner.stop()
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Blue Maestro BLE Monitor for Raspberry Pi / macOS")
-    parser.add_argument("--min", type=float, default=DEFAULT_MIN_TEMP, help="Minimum allowed temperature (Celsius)")
-    parser.add_argument("--max", type=float, default=DEFAULT_MAX_TEMP, help="Maximum allowed temperature (Celsius)")
-    parser.add_argument("--webhook", type=str, default=None, help="Google Apps Script Webhook URL for logging")
-    parser.add_argument("--interval", type=int, default=600, help="Seconds to wait between sending data to Google Sheets (Default: 600s / 10m)")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--min", type=float, default=35.0)
+    parser.add_argument("--max", type=float, default=39.0)
     args = parser.parse_args()
-    try:
-        asyncio.run(scan_and_monitor(args.min, args.max, args.webhook, args.interval))
-    except KeyboardInterrupt:
-        print("\nMonitoring stopped by user.")
+    asyncio.run(scan_and_monitor(args.min, args.max))
