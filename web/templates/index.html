@@ -7,6 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 </head>
 <body>
     <div class="app-container">
@@ -14,7 +15,10 @@
         <aside class="sidebar">
             <div class="logo-container">
                 <div class="logo-circle"></div>
-                <h2>BlueMaestro</h2>
+                <div>
+                    <h2>BlueMaestro</h2>
+                    <p id="location-name" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: -0.2rem; font-weight: 500;"></p>
+                </div>
             </div>
             
             <nav class="nav-menu">
@@ -25,6 +29,10 @@
                 <button class="nav-item" onclick="switchTab('sensors')">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
                     Sensors
+                </button>
+                <button class="nav-item" onclick="switchTab('history')">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    Search History
                 </button>
                 <button class="nav-item" onclick="switchTab('settings')">
                     <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
@@ -46,15 +54,32 @@
                         <h1>Live Monitoring</h1>
                         <p class="subtitle">Real-time statistics across all incubators</p>
                     </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.85rem; color: var(--text-secondary);">Summary Timeframe:</span>
+                        <select id="summary-timeframe" onchange="loadDashboard()" style="background: var(--panel-bg); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.5rem; border-radius: 6px; cursor: pointer; outline: none;">
+                            <option value="6">Last 6 Hours</option>
+                            <option value="12">Last 12 Hours</option>
+                            <option value="24" selected>Last 24 Hours</option>
+                            <option value="48">Last 48 Hours</option>
+                            <option value="168">Last 7 Days</option>
+                        </select>
+                    </div>
                 </header>
 
                 <div id="live-stats">
                     <!-- Populated by JS -->
                 </div>
 
-                <div class="chart-container glass-panel">
-                    <h3>Temperature History</h3>
-                    <canvas id="mainChart"></canvas>
+                <div class="glass-panel" style="margin-top: 2rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3>Temperature History</h3>
+                        <select id="chart-filter" onchange="renderFilteredChart()" style="background: var(--panel-bg); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; outline: none;">
+                            <option value="ALL">All Chambers</option>
+                        </select>
+                    </div>
+                    <div class="chart-container" style="margin-top: 0;">
+                        <canvas id="mainChart"></canvas>
+                    </div>
                 </div>
             </section>
 
@@ -85,6 +110,71 @@
                 </div>
             </section>
 
+            <!-- Search History Tab -->
+            <section id="history" class="tab-content">
+                <header class="page-header">
+                    <div>
+                        <h1>Historical Data Search</h1>
+                        <p class="subtitle">Query and export past sensor readings</p>
+                    </div>
+                </header>
+
+                <div class="glass-panel" style="margin-bottom: 1.5rem;">
+                    <form id="search-form" onsubmit="executeSearch(event)" style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Sensor</label>
+                            <select id="search-mac" style="background: rgba(0,0,0,0.2); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.6rem; border-radius: 8px;">
+                                <option value="">All Sensors</option>
+                                <!-- Populated dynamically -->
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Quick Presets</label>
+                            <select id="search-preset" onchange="applyDatePreset()" style="background: rgba(0,0,0,0.2); border: 1px solid var(--panel-border); color: var(--text-primary); padding: 0.6rem; border-radius: 8px; cursor: pointer; outline: none;">
+                                <option value="">Custom Date Range...</option>
+                                <option value="7">Last 7 Days</option>
+                                <option value="30">Last 1 Month</option>
+                                <option value="90">Last 3 Months</option>
+                                <option value="180">Last 6 Months</option>
+                                <option value="365">Last 1 Year</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Start Date</label>
+                            <input type="date" id="search-start" style="padding: 0.6rem; padding-right: 0.2rem; border-radius: 8px; border: 1px solid var(--panel-border); background: rgba(0,0,0,0.2); color: var(--text-primary); cursor: pointer;" title="Select a start date">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>End Date</label>
+                            <input type="date" id="search-end" style="padding: 0.6rem; padding-right: 0.2rem; border-radius: 8px; border: 1px solid var(--panel-border); background: rgba(0,0,0,0.2); color: var(--text-primary); cursor: pointer;" title="Select an end date">
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="margin-bottom: 0;">Search</button>
+                    </form>
+                </div>
+
+                <div class="glass-panel">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 1rem;">
+                        <h3 id="search-results-count">Results (0)</h3>
+                        <button class="btn btn-secondary btn-sm" onclick="exportCSV()" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Export CSV</button>
+                    </div>
+                    <div style="max-height: 500px; overflow-y: auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>TIME</th>
+                                    <th>SENSOR</th>
+                                    <th>TEMP (°C)</th>
+                                    <th>HUMIDITY (%)</th>
+                                    <th>BATTERY</th>
+                                </tr>
+                            </thead>
+                            <tbody id="search-table-body">
+                                <tr><td colspan="5" style="text-align: center; color: var(--text-secondary);">Perform a search to see records.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
             <!-- Settings Tab -->
             <section id="settings" class="tab-content">
                 <header class="page-header">
@@ -96,9 +186,15 @@
 
                 <div class="glass-panel form-container">
                     <form id="settings-form" onsubmit="saveSettings(event)">
-                        <div class="form-group">
-                            <label>Google Sheets Webhook URL</label>
-                            <input type="url" id="webhook_url" placeholder="https://script.google.com/macros/...">
+                        <div class="form-grid">
+                            <div class="form-group" style="grid-column: span 2;">
+                                <label>Google Sheets Webhook URL</label>
+                                <input type="url" id="webhook_url" placeholder="https://script.google.com/macros/...">
+                            </div>
+                            <div class="form-group">
+                                <label>System Location (e.g. Scottsdale)</label>
+                                <input type="text" id="location" placeholder="Scottsdale">
+                            </div>
                         </div>
                         
                         <div class="form-grid">
@@ -113,6 +209,28 @@
                             <div class="form-group">
                                 <label>Logging Interval (seconds)</label>
                                 <input type="number" id="log_interval" required>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 2rem; border-top: 1px solid var(--panel-border); padding-top: 1.5rem;">
+                            <h3 style="margin-bottom: 1rem;">Twilio Escalation Protocol (SMS Blast)</h3>
+                            <div class="form-grid">
+                                <div class="form-group" style="grid-column: span 2;">
+                                    <label>Escalation Phone Numbers (comma separated)</label>
+                                    <input type="text" id="twilio_contacts" placeholder="+15551234567, +15559876543">
+                                </div>
+                                <div class="form-group">
+                                    <label>Twilio Account SID</label>
+                                    <input type="text" id="twilio_sid" placeholder="ACxxxxxxxxxxxxxx">
+                                </div>
+                                <div class="form-group">
+                                    <label>Twilio Auth Token</label>
+                                    <input type="password" id="twilio_token" placeholder="Your secret token">
+                                </div>
+                                <div class="form-group">
+                                    <label>Twilio "From" Number</label>
+                                    <input type="text" id="twilio_from" placeholder="+15550000000">
+                                </div>
                             </div>
                         </div>
 

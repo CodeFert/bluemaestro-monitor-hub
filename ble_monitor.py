@@ -21,6 +21,7 @@ DEFAULT_MAX_TEMP = 39.0
 DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "measurements.db")
 
 def init_db():
+    """Create the DB schema if it doesn't exist. Called once at startup."""
     conn = sqlite3.connect(DB_FILE, timeout=15.0)
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS measurements 
@@ -28,7 +29,22 @@ def init_db():
     c.execute('''CREATE INDEX IF NOT EXISTS idx_timestamp ON measurements(timestamp)''')
     c.execute('''CREATE INDEX IF NOT EXISTS idx_mac ON measurements(mac)''')
     conn.commit()
-    return conn
+    conn.close()
+
+def write_measurement(ts, mac, name, temp, hum, batt, incubator):
+    """Open a fresh connection, write one row, and close. Avoids stale inode issues."""
+    try:
+        conn = sqlite3.connect(DB_FILE, timeout=15.0)
+        conn.execute(
+            "INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (ts, mac, name, temp, hum, batt, incubator)
+        )
+        conn.commit()
+        conn.close()
+        return True
+    except Exception as e:
+        print(f"[DB ERROR] {e}")
+        return False
 
 # The generic Blue Maestro Tempo device seems to broadcast Company ID 307
 BLUE_MAESTRO_COMPANY_ID = 307
@@ -123,12 +139,10 @@ async def scan_and_monitor(min_temp: float, max_temp: float, webhook_url: str = 
     script_dir = os.path.dirname(os.path.abspath(__file__))
     settings_file = os.path.join(script_dir, "settings.json")
     sensors_file = os.path.join(script_dir, "sensors.json")
-    conn = init_db()
-    c = conn.cursor()
+    init_db()
 
     last_alert_time, escalation_levels, last_log_time, last_db_time, sensor_states = {}, {}, {}, {}, {}
     relay_pin = 17
-    
     global GPIO
     if GPIO:
         try:
@@ -194,11 +208,8 @@ async def scan_and_monitor(min_temp: float, max_temp: float, webhook_url: str = 
                         
                         if matched_mac not in last_db_time or (now - last_db_time[matched_mac]).total_seconds() >= 60:
                             print(f"[{now.strftime('%H:%M:%S')}] {display_name}: {temp}C | {hum}%")
-                            try:
-                                c.execute("INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?)", (now.isoformat() + "Z", matched_mac, sensor_name, temp, hum, batt, incubator))
-                                conn.commit()
+                            if write_measurement(now.isoformat() + "Z", matched_mac, sensor_name, temp, hum, batt, incubator):
                                 last_db_time[matched_mac] = now
-                            except: pass
                             
                         if state["current_webhook"] and (matched_mac not in last_log_time or (now - last_log_time[matched_mac]).total_seconds() >= state["current_interval"]):
                             log_to_google_sheets(state["current_webhook"], display_name, temp, hum, batt, incubator)

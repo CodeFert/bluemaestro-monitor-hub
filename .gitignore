@@ -1,7 +1,67 @@
-*.exp
-measurements.db
+# Python
 __pycache__/
-*.pyc
-.env
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
 venv/
+env/
+.env
+
+# SQLite databases
+*.db
+*.db-wal
+*.db-shm
+
+# Log files
+*.log
+*.txt
+monitor_logs.txt
+web_logs.txt
+scan_raw.txt
+
+# One-off debug / diagnostic scripts (not part of the application)
+check_*.py
+debug_*.py
+deep_*.py
+discover_*.py
+explain_*.py
+extract_*.py
+fix_sensors_*.py
+inspect_*.py
+recover_db.py
+repair_db.py
+run_debug_scan.py
+scan_report.py
+test_*.py
+test2.db
+verify_sensor.py
+
+# Deployment / automation artifacts (Pi-specific, not source)
+*.exp
+reset_bt.exp
+run_on_37.exp
+deploy_*.exp
+install_*.exp
+check_*.exp
+verify_*.exp
+fetch_*.exp
+fix_*.exp
+diag_*.exp
+prune_*.exp
+restart_*.exp
+rebuild_*.exp
+start_*.exp
+clear_*.exp
+compose_*.exp
+
+# Per-location sensor configs (managed on each Pi, not in source control)
+sensors_37.json
+sensors_69.json
+sensors_107.json
+full_sensors.json
+
+# macOS
 .DS_Store

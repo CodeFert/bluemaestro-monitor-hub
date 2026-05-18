@@ -12,10 +12,14 @@ SETTINGS_FILE = os.path.join(BASE_DIR, "settings.json")
 DB_FILE = os.path.join(BASE_DIR, "measurements.db")
 
 def get_db():
-    """Return a WAL-mode connection. Fast reads, no writer contention."""
+    """Return a connection with a WAL checkpoint to flush any pending monitor writes."""
     conn = sqlite3.connect(DB_FILE, timeout=20.0)
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
+    # Checkpoint any WAL data written by the monitor container into the main DB file
+    # so this reader can see it. Safe to call even if not in WAL mode.
+    try:
+        conn.execute("PRAGMA wal_checkpoint(PASSIVE)")
+    except Exception:
+        pass
     conn.row_factory = sqlite3.Row
     return conn
 
