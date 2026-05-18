@@ -1,0 +1,7 @@
+[Unit]
+Description=Bluetooth BLE Monitor Watchdog
+After=docker.service bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/home/thor/BlueMaestro/bt_watchdog.sh

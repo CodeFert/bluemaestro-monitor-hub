@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Bluetooth BLE Watchdog every 3 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=3min
+Unit=bt-watchdog.service
+
+[Install]
+WantedBy=timers.target

@@ -12,4 +12,4 @@ COPY web/ /app/web/
 ENV PYTHONUNBUFFERED=1
 
 # Run with gunicorn
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "web.app:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--timeout", "120", "--graceful-timeout", "30", "web.app:app"]
